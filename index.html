@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Рома фимбойчик</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      min-height: 100dvh;
+      background: #000;
+      color: #fff;
+      font-family: monospace;
+      font-size: 18px;
+      overflow-x: hidden;
+    }
+    #list {
+      padding: 12px;
+      min-height: 100dvh;
+      width: 100%;
+    }
+    #pic {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      object-fit: cover;
+      background: #000;
+      z-index: 9998;
+    }
+    #lock-box {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 10000;
+      background: rgba(18, 18, 18, 0.96);
+      border: 1px solid #666;
+      border-radius: 8px;
+      padding: 10px;
+      width: 224px;
+    }
+    #lock-box label {
+      display: block;
+      font-size: 12px;
+      color: #bbb;
+      margin-bottom: 6px;
+    }
+    #code-input {
+      width: 100%;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 16px;
+      color: #fff;
+      background: #000;
+      border: 1px solid #888;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #unlock-btn {
+      width: 100%;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 14px;
+      color: #fff;
+      background: #b91c1c;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    #code-msg {
+      font-size: 12px;
+      color: #f87171;
+      min-height: 16px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="list"></div>
+  <img id="pic" src="" alt="">
+
+  <div id="lock-box">
+    <label for="code-input">Код разблокировки:</label>
+    <input id="code-input" type="password" inputmode="numeric" placeholder="Например: 1234" autocomplete="off">
+    <button id="unlock-btn" type="button">Разблокировать</button>
+    <div id="code-msg"></div>
+  </div>
+
+  <script>
+    const UNLOCK_CODE = '1234';
+
+    const list = document.getElementById('list');
+    const pic = document.getElementById('pic');
+    const codeInput = document.getElementById('code-input');
+    const unlockBtn = document.getElementById('unlock-btn');
+    const codeMsg = document.getElementById('code-msg');
+    const lockBox = document.getElementById('lock-box');
+
+    const items = [
+      { img: 'pic1.jpg', sound: 's1.mp3' },
+      { img: 'pic2.jpg', sound: 's2.mp3' }
+    ];
+
+    let i = 0;
+    let step = 0;
+    let currentAudio = null;
+    let screamAudio = null;
+    let screamTimer = null;
+    let unlocked = false;
+    let timer = null;
+
+    function trapBackHistory() {
+      if (unlocked) return;
+      try {
+        history.pushState({ locked: true, t: Date.now() }, '', location.href);
+      } catch (e) {}
+    }
+
+    for (let k = 0; k < 5; k++) {
+      trapBackHistory();
+    }
+
+    function startExitScream() {
+      if (unlocked) return;
+
+      if (!screamAudio) {
+        screamAudio = new Audio('s1.mp3');
+        screamAudio.loop = true;
+      }
+      screamAudio.volume = 1.0;
+      screamAudio.play().catch(() => {});
+
+      if (!screamTimer) {
+        screamTimer = setInterval(() => {
+          if (unlocked) {
+            stopExitScream();
+            return;
+          }
+          const burst = new Audio('s1.mp3');
+          burst.volume = 1.0;
+          burst.play().catch(() => {});
+        }, 180);
+      }
+    }
+
+    function stopExitScream() {
+      clearInterval(screamTimer);
+      screamTimer = null;
+      if (screamAudio) {
+        screamAudio.pause();
+        screamAudio.currentTime = 0;
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      if (!unlocked) {
+        trapBackHistory();
+        trapBackHistory();
+        startExitScream();
+        ensureLoopRunning();
+      }
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (!unlocked) {
+        startExitScream();
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (!unlocked) {
+        startExitScream();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!unlocked) {
+        if (document.hidden) {
+          startExitScream();
+        } else {
+          trapBackHistory();
+          ensureLoopRunning();
+        }
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      if (!unlocked) {
+        startExitScream();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      if (!unlocked) {
+        trapBackHistory();
+        ensureLoopRunning();
+      }
+    });
+
+    function tick() {
+      if (unlocked || i >= 1000) {
+        clearInterval(timer);
+        timer = null;
+        return;
+      }
+
+      if (i % 8 === 0) {
+        trapBackHistory();
+      }
+
+      const p = document.createElement('div');
+      p.textContent = 'Рома фимбойчик';
+      list.appendChild(p);
+      window.scrollTo(0, document.body.scrollHeight);
+
+      i++;
+
+      if (i % 6 === 0) {
+        triggerNextPair();
+      }
+    }
+
+    function ensureLoopRunning() {
+      if (unlocked) return;
+      clearInterval(timer);
+      timer = setInterval(tick, 500);
+    }
+
+    setInterval(() => {
+      if (!unlocked && !timer) {
+        ensureLoopRunning();
+      }
+    }, 1000);
+
+    function tryUnlock() {
+      const entered = codeInput.value.trim();
+      if (entered === UNLOCK_CODE) {
+        unlocked = true;
+        stopExitScream();
+        clearInterval(timer);
+        timer = null;
+        pic.style.display = 'none';
+        codeMsg.style.color = '#4ade80';
+        codeMsg.textContent = 'Код верный, остановлено';
+
+        if (currentAudio) {
+          currentAudio.pause();
+          currentAudio.currentTime = 0;
+        }
+
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        } else if (document.webkitExitFullscreen) {
+          try { document.webkitExitFullscreen(); } catch (e) {}
+        }
+
+        setTimeout(() => {
+          lockBox.style.display = 'none';
+        }, 1200);
+      } else {
+        codeMsg.style.color = '#f87171';
+        codeMsg.textContent = 'Неверный код';
+        codeInput.value = '';
+        codeInput.focus();
+      }
+    }
+
+    unlockBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tryUnlock();
+    });
+
+    codeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        tryUnlock();
+      }
+    });
+
+    function onInteract() {
+      if (unlocked) return;
+
+      trapBackHistory();
+      ensureLoopRunning();
+
+      const el = document.documentElement;
+      if (!document.fullscreenElement) {
+        if (el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        } else if (el.webkitRequestFullscreen) {
+          try { el.webkitRequestFullscreen(); } catch (e) {}
+        }
+      }
+
+      const silent = new Audio();
+      silent.play().catch(() => {});
+    }
+
+    document.addEventListener('click', onInteract);
+    document.addEventListener('touchstart', onInteract);
+
+    pic.onerror = () => {
+      pic.style.display = 'none';
+    };
+
+    function playSound(src) {
+      if (unlocked) return;
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+      }
+      currentAudio = new Audio(src);
+      currentAudio.volume = 1.0;
+      currentAudio.play().catch(() => {});
+    }
+
+    function triggerNextPair() {
+      if (unlocked || items.length === 0) return;
+
+      const pair = items[step % items.length];
+      step++;
+
+      pic.src = pair.img;
+      pic.style.display = 'block';
+      playSound(pair.sound);
+
+      setTimeout(() => {
+        pic.style.display = 'none';
+      }, 1000);
+    }
+
+    ensureLoopRunning();
+  </script>
+</body>
+</html>
